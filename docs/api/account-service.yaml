@@ -255,7 +255,7 @@ paths:
                       - auth_key_invalid
                       - validation_error
         '429':
-          description: '`email_code_locked`'
+          description: '`email_code_locked` / `register_locked`'
           content:
             application/json:
               schema:
@@ -265,6 +265,7 @@ paths:
                     code:
                       enum:
                       - email_code_locked
+                      - register_locked
           headers:
             Retry-After:
               schema:
