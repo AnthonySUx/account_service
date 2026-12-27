@@ -679,7 +679,7 @@ paths:
         '204':
           description: OK / 成功
         '409':
-          description: '`email_taken`'
+          description: '`email_taken` / `email_disabled`'
           content:
             application/json:
               schema:
@@ -689,6 +689,7 @@ paths:
                     code:
                       enum:
                       - email_taken
+                      - email_disabled
         '422':
           description: '`email_code_invalid` / `validation_error`'
           content:
