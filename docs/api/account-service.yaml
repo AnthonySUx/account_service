@@ -38,6 +38,17 @@ paths:
                 required:
                 - status
                 - version
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       security: []
   /v1/config:
     get:
@@ -70,6 +81,17 @@ paths:
                 - service_id
                 - email_verification
                 - client_iterations
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
   /v1/prelogin:
     post:
       tags:
@@ -87,6 +109,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Prelogin'
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`validation_error`'
           content:
@@ -114,6 +147,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -161,6 +205,17 @@ paths:
                     code:
                       enum:
                       - email_disabled
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`validation_error`'
           content:
@@ -188,6 +243,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -241,6 +307,17 @@ paths:
                     code:
                       enum:
                       - email_taken
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`email_code_invalid` / `auth_key_invalid` / `validation_error`'
           content:
@@ -271,6 +348,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -345,6 +433,17 @@ paths:
                     code:
                       enum:
                       - login_invalid
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`auth_key_invalid` / `validation_error`'
           content:
@@ -373,6 +472,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -435,6 +545,17 @@ paths:
                     code:
                       enum:
                       - email_disabled
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`email_code_invalid` / `auth_key_invalid` / `validation_error`'
           content:
@@ -464,6 +585,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -517,6 +649,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginCode'
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`auth_key_invalid` / `validation_error`'
           content:
@@ -545,6 +688,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -614,6 +768,17 @@ paths:
                     code:
                       enum:
                       - email_disabled
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`auth_key_invalid` / `validation_error`'
           content:
@@ -643,6 +808,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -690,6 +866,17 @@ paths:
                       enum:
                       - email_taken
                       - email_disabled
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`email_code_invalid` / `validation_error`'
           content:
@@ -718,6 +905,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -748,6 +946,17 @@ paths:
       responses:
         '204':
           description: OK / 成功
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`auth_key_invalid` / `validation_error`'
           content:
@@ -776,6 +985,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -806,6 +1026,17 @@ paths:
       responses:
         '204':
           description: OK / 成功
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`auth_key_invalid` / `validation_error`'
           content:
@@ -834,6 +1065,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -878,6 +1120,17 @@ paths:
                 required:
                 - confirmation
                 - expires_at
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`auth_key_invalid` / `validation_error`'
           content:
@@ -906,6 +1159,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -941,10 +1205,10 @@ paths:
       - Internal / 内部
       operationId: redeemGrant
       summary: Redeem a code / 兑换登录码或确认码
-      description: 'The service key decides which app is calling. Retrying with the same `redemption_id` while the code is valid gives the same result, and a different one fails. Codes also stop working when the account''s `session_version` changes.
+      description: 'The service key decides which app is calling. Retrying with the same `redemption_id` while the code is valid succeeds again for the same account and `session_version`, and a different one fails. `display_name` and `locale` are always the current values. Codes also stop working when the account''s `session_version` changes.
 
 
-        app 由服务密钥决定。同一个 `redemption_id` 在有效期内重试得到同样的结果，换一个就失败。账号的 `session_version` 变了，未用的码也失效。'
+        app 由服务密钥决定。同一个 `redemption_id` 在有效期内重试会再次成功，账号和 `session_version` 不变，换一个就失败。`display_name` 和 `locale` 总是返回当前的值。账号的 `session_version` 变了，未用的码也失效。'
       responses:
         '200':
           description: OK / 成功
@@ -976,6 +1240,17 @@ paths:
                     code:
                       enum:
                       - grant_invalid
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`validation_error`'
           content:
@@ -1003,6 +1278,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -1084,6 +1370,17 @@ paths:
                     code:
                       enum:
                       - service_key_invalid
+        '413':
+          description: '`request_too_large`: over 64 KB / 超过 64 KB'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - request_too_large
         '422':
           description: '`validation_error`'
           content:
@@ -1111,6 +1408,17 @@ paths:
               schema:
                 type: integer
               description: Seconds / 秒
+        '500':
+          description: '`internal_error`'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Error'
+                - properties:
+                    code:
+                      enum:
+                      - internal_error
       requestBody:
         required: true
         content:
@@ -1136,7 +1444,7 @@ components:
     serviceKey:
       type: http
       scheme: bearer
-      description: One key per app backend / 每个 app 后端一把
+      description: Each app backend has its own key. While a key is being replaced, the old and new keys both work / 每个 app 后端用自己的密钥，更换期间新旧两把都有效
   schemas:
     Error:
       type: object
