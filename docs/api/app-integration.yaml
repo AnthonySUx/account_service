@@ -490,7 +490,7 @@ components:
     serviceKey:
       type: http
       scheme: bearer
-      description: One key per caller / 每个调用方一把
+      description: Each caller has its own key. While a key is being replaced, the old and new keys both work / 每个调用方用自己的密钥，更换期间新旧两把都有效
   schemas:
     Error:
       type: object
