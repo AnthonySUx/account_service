@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.engine import Engine, URL, make_url
 from sqlalchemy.exc import ArgumentError, NoSuchModuleError
 from sqlalchemy.orm import Session
@@ -70,3 +70,16 @@ def transaction(engine: Engine, *, write: bool = False) -> Iterator[Session]:
             # Reserve the SQLite writer before reads because SQLite has no row locks.
             db.connection().exec_driver_sql("BEGIN IMMEDIATE" if write else "BEGIN")
         yield db
+
+
+
+def matching_ids(db, model, *criteria, limit=None):
+    return list(db.scalars(select(model.id).where(*criteria).order_by(model.id).limit(limit)))
+
+
+def lock_rows(db, model, ids):
+    # Secondary indexes may locate candidates, but locking reads use the primary key.
+    for row_id in ids:
+        row = db.get(model, row_id, with_for_update=True, populate_existing=True)
+        if row is not None:
+            yield row

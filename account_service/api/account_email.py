@@ -6,8 +6,7 @@ from datetime import timedelta
 from math import ceil
 from uuid import uuid4
 
-from sqlalchemy import select, update
-
+from account_service.api.db import lock_rows, matching_ids
 from account_service.api.errors import APIError
 from account_service.api.models import EmailCode
 
@@ -20,10 +19,17 @@ def _code_hash(secret, code_id, code):
 
 
 def issue_code(db, *, secret, email, purpose, account_id, now):
-    target = EmailCode.account_id == account_id if purpose == "change_email" else EmailCode.email == email
-    db.execute(update(EmailCode).where(
-        target, EmailCode.purpose == purpose, EmailCode.used_at.is_(None),
-    ).values(used_at=now))
+    column, subject = (EmailCode.account_id, account_id) if purpose == "change_email" else (EmailCode.email, email)
+    ids = matching_ids(
+        db, EmailCode, column == subject, EmailCode.purpose == purpose,
+        EmailCode.used_at.is_(None), EmailCode.expires_at > now,
+    )
+    for row in lock_rows(db, EmailCode, ids):
+        if (
+            getattr(row, column.key) == subject and row.purpose == purpose
+            and row.used_at is None and row.expires_at > now
+        ):
+            row.used_at = now
     code_id = str(uuid4())
     code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(EmailCode(
@@ -44,13 +50,14 @@ def invalid_code():
     return APIError(422, "email_code_invalid", "Invalid, used or expired email verification code")
 
 
-def current_code(db, purpose, predicate):
-    return db.scalar(
-        select(EmailCode).where(
-            predicate, EmailCode.purpose == purpose, EmailCode.used_at.is_(None),
-        ).order_by(EmailCode.expires_at.desc(), EmailCode.id.desc()).limit(1)
-        .with_for_update().execution_options(populate_existing=True)
+def current_code(db, purpose, *, email=None, code_id=None):
+    column, subject = (EmailCode.id, code_id) if code_id is not None else (EmailCode.email, email)
+    ids = matching_ids(db, EmailCode, column == subject, EmailCode.purpose == purpose, EmailCode.used_at.is_(None))
+    candidates = (
+        row for row in lock_rows(db, EmailCode, ids)
+        if getattr(row, column.key) == subject and row.purpose == purpose and row.used_at is None
     )
+    return max(candidates, key=lambda row: (row.expires_at, row.id), default=None)
 
 
 def verify_code(db, *, limits, ip, secret, code, row, subject, account_id, now, account_required=False):
@@ -66,7 +73,7 @@ def verify_code(db, *, limits, ip, secret, code, row, subject, account_id, now, 
             retry_after=ceil((row.expires_at - now).total_seconds()),
         )
     valid = code is not None and hmac.compare_digest(row.code_hash, _code_hash(secret, row.id, code))
-    if not valid or row.account_id != account_id or (account_required and account_id is None):
+    if not valid or (account_required and (account_id is None or row.account_id != account_id)):
         row.attempts += 1
         # This failure must persist the attempt without committing an account mutation.
         db.commit()

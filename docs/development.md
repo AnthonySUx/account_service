@@ -36,7 +36,7 @@ curl --fail --silent --show-error http://localhost:8002/health
 The API reads settings from the environment and falls back to the repository root's `.env`. Use [.env.example](../.env.example) for the complete list.
 
 - Set `DATABASE_URL` explicitly. For a local MySQL 8.4 development instance, use a `mysql+pymysql` URL and port 3309. Connections use UTC and `READ COMMITTED`. SQLite enforces foreign keys.
-- Set a UUID for `SERVICE_ID` and at least 32 UTF-8 bytes for `AUTH_SECRET`. `AUTH_CLIENT_ITERATIONS` defaults to 600000.
+- Set a UUID for `SERVICE_ID` and at least 32 UTF-8 bytes for `AUTH_SECRET`. `AUTH_CLIENT_ITERATIONS` defaults to 600000. Set it before registering the first account. If you raise it later, existing accounts keep their original iteration count, and the count returned by the prelogin endpoint can reveal which email addresses are registered.
 - Enable at least one app with its `*_SERVICE_KEYS`. For each app that receives account change notifications, set both its `*_NOTIFY_URL` base address and its `*_NOTIFY_KEY`. All authentication, service and notification keys must be distinct.
 - Set `EMAIL_DELIVERY` to `smtp`, `log`, or `disabled`. Supply the sender and SMTP settings for `smtp`. Keep STARTTLS enabled for authenticated SMTP unless you are using implicit TLS on port 465. Use `log` only for local development because it writes verification codes. With `disabled`, accounts register without email verification and password recovery uses the admin command.
 - Set `TRUSTED_PROXY_IP_HEADER` only if the trusted proxy overwrites that header. Set `API_DOCS_ENABLED=true` to enable the documentation page.

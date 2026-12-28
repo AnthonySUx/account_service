@@ -36,7 +36,7 @@ curl --fail --silent --show-error http://localhost:8002/health
 API 优先读取环境变量，未设置时读取仓库根目录的 `.env`。完整列表见 [.env.example](../.env.example)。
 
 - 显式设置 `DATABASE_URL`。本地 MySQL 8.4 开发实例使用 `mysql+pymysql` URL 和 3309 端口。连接使用 UTC 和 `READ COMMITTED`。SQLite 强制检查外键。
-- 为 `SERVICE_ID` 设置 UUID，为 `AUTH_SECRET` 设置至少 32 个 UTF-8 字节。`AUTH_CLIENT_ITERATIONS` 默认是 600000。
+- 为 `SERVICE_ID` 设置 UUID，为 `AUTH_SECRET` 设置至少 32 个 UTF-8 字节。`AUTH_CLIENT_ITERATIONS` 默认是 600000。请在注册第一个账号前定好这个值。之后调高时，已有账号仍使用原来的迭代次数，取盐值接口返回的次数会暴露哪些邮箱已注册。
 - 用 `*_SERVICE_KEYS` 至少启用一个 app。对每个接收账号变化通知的 app，同时设置 `*_NOTIFY_URL` 基础地址和 `*_NOTIFY_KEY`。认证、服务和通知密钥必须互不相同。
 - 将 `EMAIL_DELIVERY` 设为 `smtp`、`log` 或 `disabled`。`smtp` 模式需要发件人和 SMTP 配置。需要认证的 SMTP 应保持 STARTTLS 开启，使用 465 端口的隐式 TLS 时除外。`log` 会记录验证码，只用于本机开发。`disabled` 模式允许不验证邮箱直接注册，忘记密码时使用管理命令重设。
 - 仅在可信代理会覆盖该请求头时设置 `TRUSTED_PROXY_IP_HEADER`。设置 `API_DOCS_ENABLED=true` 可启用接口文档页面。

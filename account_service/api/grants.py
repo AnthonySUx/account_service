@@ -97,9 +97,10 @@ def redeem(
     clock: Callable[[], datetime],
 ) -> dict[str, object]:
     code_hash = _digest(code)
-    account_id = db.scalar(select(Grant.account_id).where(Grant.code_hash == code_hash))
-    if account_id is None:
+    target = db.execute(select(Grant.id, Grant.account_id).where(Grant.code_hash == code_hash)).one_or_none()
+    if target is None:
         raise _invalid_grant()
+    grant_id, account_id = target
 
     # Account changes take the same lock before changing or deleting grants.
     account = db.scalar(
@@ -107,15 +108,12 @@ def redeem(
     )
     if account is None or account.state != "active":
         raise _invalid_grant()
-    grant = db.scalar(
-        select(Grant)
-        .where(Grant.code_hash == code_hash, Grant.account_id == account_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
+    grant = db.get(Grant, grant_id, with_for_update=True, populate_existing=True)
     now = clock()
     if (
         grant is None
+        or grant.code_hash != code_hash
+        or grant.account_id != account_id
         or grant.kind != kind
         or grant.client_id != client_id
         or grant.expires_at <= now

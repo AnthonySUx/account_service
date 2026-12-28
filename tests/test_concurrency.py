@@ -4,7 +4,8 @@ import base64
 import hashlib
 import random
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier, Lock
+from threading import Barrier, Event, Lock
+from time import monotonic
 from uuid import uuid4
 
 import pytest
@@ -280,3 +281,81 @@ def test_mixed_account_operations_do_not_deadlock(mail_client, database):
     )
     for response, (path, _, _, expected) in zip(responses, operations, strict=True):
         assert response.status_code in expected, (path, response.text)
+
+
+def test_mysql_unrelated_deletion_does_not_deadlock_registration(mail_client, database):
+    if database.dialect.name != "mysql":
+        pytest.skip("Requires MySQL row and secondary-index locks")
+
+    victim = _register_with_email_code(mail_client, "deleting@example.test")
+    email = "registering@example.test"
+    sent = mail_client.post(
+        "/v1/email-codes", json={"email": email, "purpose": "register", "locale": "en"}
+    )
+    assert sent.status_code == 202
+    body = _registration(email) | {"email_code": mail_client.app.state.delivery.emails[-1].code}
+
+    registration_locked = Event()
+    deletion_connected = Event()
+    deletion_done = Event()
+    connection_ids = {}
+    driver_errors = []
+
+    def before_write(connection, _cursor, statement, parameters, _context, _executemany):
+        driver = connection.connection.driver_connection
+        if statement.startswith("UPDATE email_codes SET account_id"):
+            connection_ids["register"] = driver.thread_id()
+            registration_locked.set()
+            assert deletion_connected.wait(10)
+            deadline = monotonic() + 10
+            with driver.cursor() as cursor:
+                while not deletion_done.is_set() and monotonic() < deadline:
+                    # Both transactions use the same MySQL user, so no PROCESS grant is needed.
+                    cursor.execute("SHOW FULL PROCESSLIST")
+                    if any(
+                        row[0] == connection_ids["delete"]
+                        and row[5] >= 1
+                        and (row[7] or "").startswith("DELETE")
+                        for row in cursor.fetchall()
+                    ):
+                        break
+                    deletion_done.wait(0.01)
+                else:
+                    assert deletion_done.is_set(), "Deletion never reached its write"
+        elif statement.startswith("DELETE FROM email_codes"):
+            connection_ids["delete"] = driver.thread_id()
+            deletion_connected.set()
+            if "email_codes.account_id" in statement:
+                # Pin the legacy account-index plan so small fixtures reproduce its lock order.
+                statement = statement.replace(
+                    "DELETE FROM email_codes",
+                    "DELETE /*+ INDEX(email_codes ix_email_codes_account_purpose_used) */ FROM email_codes",
+                    1,
+                )
+        return statement, parameters
+
+    def capture_error(context):
+        driver_errors.append(context.original_exception.args[0])
+
+    def delete():
+        try:
+            return mail_client.post(
+                _DELETE, json={"account_id": victim["account_id"], "auth_key": _KEY}
+            )
+        finally:
+            deletion_done.set()
+            deletion_connected.set()
+
+    event.listen(database, "before_cursor_execute", before_write, retval=True)
+    event.listen(database, "handle_error", capture_error)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            registration = executor.submit(mail_client.post, _REGISTER, json=body)
+            assert registration_locked.wait(10)
+            deletion = executor.submit(delete)
+            result = (registration.result(timeout=25).status_code, deletion.result(timeout=25).status_code)
+    finally:
+        event.remove(database, "before_cursor_execute", before_write)
+        event.remove(database, "handle_error", capture_error)
+    assert connection_ids["register"] != connection_ids["delete"]
+    assert (result, driver_errors) == ((201, 204), [])

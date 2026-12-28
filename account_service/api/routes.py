@@ -105,19 +105,16 @@ def register(body: RegisterInput, request: Request):
     state = request.app.state
     service.require_client(state.settings, body.client_id)
     with transaction(state.engine, write=True) as db:
-        email_match = Account.email == body.email
-        if service.lock_email_account(db, body.email) is not None:
-            raise service.email_taken()
+        existing = service.lock_email_account(db, body.email)
         now = state.now()
         row = None
         if state.settings.email_delivery.mode != "disabled":
-            row = codes.current_code(db, "register", EmailCode.email == body.email)
-            # In MySQL another registration can commit while waiting for its code row.
-            if row is None and db.scalar(select(Account.id).where(email_match)) is not None:
-                raise service.email_taken()
+            row = codes.current_code(db, "register", email=body.email)
             row = _verify(
                 db, state, request, code=body.email_code, row=row, subject=body.email, account_id=None,
             )
+        if existing is not None:
+            raise service.email_taken()
         account = Account(
             id=str(uuid4()), email=body.email, display_name=body.display_name, locale=body.locale,
             client_iterations=state.settings.client_iterations, email_verified_at=now if row else None,
@@ -160,7 +157,7 @@ def reset_password(body: ResetInput, request: Request):
     service.require_client(state.settings, body.client_id)
     with transaction(state.engine, write=True) as db:
         account = service.lock_email_account(db, body.email)
-        row = codes.current_code(db, "reset", EmailCode.email == body.email)
+        row = codes.current_code(db, "reset", email=body.email)
         _verify(
             db, state, request, code=body.email_code, row=row, subject=body.email,
             account_id=account.id if account is not None else None, account_required=True,
@@ -228,7 +225,7 @@ def confirm_email(body: ConfirmEmailInput, request: Request):
         account = service.lock_account(db, Account.id == account_id) if account_id else None
         row = None
         if account is not None and account.state == "active":
-            row = codes.current_code(db, "change_email", EmailCode.id == change_id)
+            row = codes.current_code(db, "change_email", code_id=change_id)
         verified = _verify(
             db, state, request, code=body.email_code, row=row, subject=change_id,
             account_id=account_id, account_required=True,

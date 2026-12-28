@@ -307,23 +307,41 @@ def test_cleanup_write_failure_rolls_back_without_preventing_startup(
     app, migrated_database, clock, caplog
 ):
     _seed_cleanup(migrated_database, clock)
+    with transaction(migrated_database, write=True) as session:
+        account_id = session.scalar(select(Account.id))
+        session.add_all(
+            Grant(
+                id=f"00000000-0000-0000-0000-{index:012d}",
+                kind="login",
+                account_id=account_id,
+                client_id=_CLIENT,
+                code_hash=f"{index:064x}",
+                session_version=1,
+                challenge=_AUTH_KEY,
+                expires_at=clock.now(),
+            )
+            for index in range(500)
+        )
     marker = "test-only-cleanup-error-value"
+    batches = []
 
-    def fail(_connection, _cursor, statement, _params, _context, _executemany):
+    def fail_first_batch(_connection, cursor, statement, _params, _context, _executemany):
         if statement.startswith("DELETE FROM grants"):
-            raise RuntimeError(marker)
+            batches.append(cursor.rowcount)
+            if len(batches) == 1:
+                raise RuntimeError(marker)
 
-    event.listen(migrated_database, "before_cursor_execute", fail)
+    event.listen(migrated_database, "after_cursor_execute", fail_first_batch)
     try:
         with TestClient(app) as client:
             assert client.get("/health").status_code == 200
     finally:
-        event.remove(migrated_database, "before_cursor_execute", fail)
-    assert _remaining(migrated_database) == [
-        {"a" * 64, "b" * 64},
-        {"a" * 64, "b" * 64},
-        {"a", "b"},
-    ]
+        event.remove(migrated_database, "after_cursor_execute", fail_first_batch)
+    assert batches == [500, 1]
+    remaining_email_codes, remaining_grants, remaining_events = _remaining(migrated_database)
+    assert remaining_email_codes == {"b" * 64}
+    assert remaining_grants == {"b" * 64, *(f"{index:064x}" for index in range(500))}
+    assert remaining_events == {"b"}
     assert "Account data cleanup failed" in caplog.text
     assert marker not in caplog.text
 

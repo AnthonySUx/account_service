@@ -9,11 +9,13 @@ from pathlib import Path
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 
 from account_service.api import account_services as service
 from account_service.api.auth_kdf import SALT_BYTES, derive_client_keys, encode_base64url
-from account_service.api.db import database_engine, load_local_env, require_database_url, transaction
+from account_service.api.db import (
+    database_engine, load_local_env, lock_rows, matching_ids, require_database_url, transaction,
+)
 from account_service.api.main import utcnow
 from account_service.api.models import Account, EmailCode, Grant
 from account_service.api.schema_version import check_schema_current
@@ -62,8 +64,12 @@ def after_restore(engine, ids, apply):
         deleting = sum(account is not None and account.state == "active" for _, account in selected)
         if apply:
             db.execute(update(Account).values(session_version=Account.session_version + 1000))
-            db.execute(delete(EmailCode).where(EmailCode.used_at.is_(None)))
-            db.execute(delete(Grant).where(Grant.redeemed_at.is_(None)))
+            for model, consumed_at in ((EmailCode, EmailCode.used_at), (Grant, Grant.redeemed_at)):
+                ids = matching_ids(db, model, consumed_at.is_(None))
+                for row in lock_rows(db, model, ids):
+                    if getattr(row, consumed_at.key) is None:
+                        db.delete(row)
+            db.flush()
             now = utcnow()
             for account_id, account in selected:
                 if account is None:

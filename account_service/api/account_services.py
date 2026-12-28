@@ -6,10 +6,11 @@ import secrets
 import sqlite3
 from threading import BoundedSemaphore
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from account_service.api.auth_kdf import KEY_BYTES, SALT_BYTES, decode_base64url, encode_base64url
+from account_service.api.db import lock_rows, matching_ids
 from account_service.api.errors import APIError
 from account_service.api.models import Account, AccountEvent, EmailCode, Grant
 
@@ -114,20 +115,26 @@ def set_credential(account, salt, key):
 
 def bump_session(db, account, now):
     account.session_version += 1
-    db.execute(
-        update(EmailCode).where(
-            EmailCode.account_id == account.id,
-            EmailCode.purpose == "change_email",
-            EmailCode.used_at.is_(None),
-        ).values(used_at=now)
+    ids = matching_ids(
+        db, EmailCode, EmailCode.account_id == account.id,
+        EmailCode.purpose == "change_email", EmailCode.used_at.is_(None),
     )
+    for row in lock_rows(db, EmailCode, ids):
+        if row.account_id == account.id and row.purpose == "change_email" and row.used_at is None:
+            row.used_at = now
 
 
 def delete_account(db, account, now):
     by_account = EmailCode.account_id == account.id
     by_address = EmailCode.account_id.is_(None) & (EmailCode.email == account.email)
-    db.execute(delete(EmailCode).where(by_account | by_address))
-    db.execute(delete(Grant).where(Grant.account_id == account.id))
+    ids = matching_ids(db, EmailCode, by_account | by_address)
+    for row in lock_rows(db, EmailCode, ids):
+        if row.account_id == account.id or (row.account_id is None and row.email == account.email):
+            db.delete(row)
+    ids = matching_ids(db, Grant, Grant.account_id == account.id)
+    for row in lock_rows(db, Grant, ids):
+        if row.account_id == account.id:
+            db.delete(row)
     account.state = "deleted"
     account.deleted_at = now
     account.session_version += 1

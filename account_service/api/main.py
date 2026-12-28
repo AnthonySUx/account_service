@@ -4,11 +4,11 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from operator import le, lt
 
 import yaml
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import delete
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
@@ -31,6 +31,17 @@ from account_service.api.schema_version import check_schema_current
 
 logger = logging.getLogger(__name__)
 MAX_BODY_BYTES = 64 * 1024
+CLEANUP_BATCH_SIZE = 500
+
+
+def configure_logging():
+    app_logger = logging.getLogger("account_service")
+    if not app_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        app_logger.addHandler(handler)
+    app_logger.setLevel(logging.INFO)
+    app_logger.propagate = False
 
 
 def utcnow():
@@ -114,14 +125,28 @@ class RequestBoundary:
 
 
 def prune_expired(engine, now):
-    try:
-        current = now()
-        with db.transaction(engine, write=True) as session:
-            session.execute(delete(EmailCode).where(EmailCode.expires_at <= current))
-            session.execute(delete(Grant).where(Grant.expires_at <= current))
-            session.execute(delete(AccountEvent).where(AccountEvent.created_at < current - timedelta(days=90)))
-    except Exception:
-        logger.warning("Account data cleanup failed")
+    current = now()
+    for model, timestamp, deadline, expired in (
+        (EmailCode, EmailCode.expires_at, current, le),
+        (Grant, Grant.expires_at, current, le),
+        (AccountEvent, AccountEvent.created_at, current - timedelta(days=90), lt),
+    ):
+        cutoff = expired(timestamp, deadline)
+        criteria = (cutoff,)
+        while True:
+            ids = []
+            try:
+                with db.transaction(engine, write=True) as session:
+                    ids = db.matching_ids(session, model, *criteria, limit=CLEANUP_BATCH_SIZE)
+                    for row in db.lock_rows(session, model, ids):
+                        if expired(getattr(row, timestamp.key), deadline):
+                            session.delete(row)
+            except Exception:
+                logger.warning("Account data cleanup failed")
+            if len(ids) < CLEANUP_BATCH_SIZE:
+                break
+            # Advance past failed batches too so a bad row cannot block later batches.
+            criteria = (cutoff, model.id > ids[-1])
 
 
 async def _periodic_cleanup(engine, now, stop, limits):
@@ -135,6 +160,7 @@ async def _periodic_cleanup(engine, now, stop, limits):
 
 def create_app(*, engine=None, settings=None, now=utcnow, limits=None):
     if settings is None:
+        configure_logging()
         db.load_local_env()
         settings = Settings.from_env()
 

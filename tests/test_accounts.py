@@ -115,6 +115,7 @@ def test_disabled_mail_paths_and_unverified_registration(client, database):
     assert client.get("/v1/config").json()["email_verification"] is False
     assert send(client).status_code == 409
     account_id = register(client)
+    assert_error(client.post("/v1/register", json=registration()), 409, "email_taken")
     cases = [
         ("/v1/password-reset", reset_fields()),
         ("/v1/account/email", confirmed_fields(account_id, new_email=OTHER)),
@@ -203,13 +204,47 @@ def test_registration_email_opacity_replacement_and_normalization(mail_client, d
     with transaction(database) as db:
         assert db.get(Account, identity["account_id"]).email == ADDRESS
         assert db.get(Account, identity["account_id"]).email_verified_at == clock.now()
-    assert_error(mail_client.post("/v1/register", json=registration()), 409, "email_taken")
+    assert_error(mail_client.post("/v1/register", json=registration()), 422, "email_code_invalid")
     clock.advance(60)
     existing = send(mail_client)
     assert [first.status_code, latest.status_code, existing.status_code] == [202] * 3
     assert first.content == existing.content
     assert mail_client.app.state.delivery.emails[-1].kind == "register_existing"
     assert mail_client.app.state.delivery.emails[-1].code is None
+
+
+def test_registration_errors_do_not_reveal_addresses(mail_client, clock, monkeypatch):
+    generated = iter((111111, 222222, 333333))
+    monkeypatch.setattr(account_email.secrets, "randbelow", lambda _limit: next(generated))
+    register(mail_client, verify=True)
+
+    def compare(expected_status, expected_code, **fields):
+        existing = mail_client.post("/v1/register", json=registration(**fields))
+        missing = mail_client.post("/v1/register", json=registration(OTHER, **fields))
+        assert_error(existing, expected_status, expected_code)
+        assert (existing.status_code, existing.content) == (missing.status_code, missing.content)
+        assert existing.headers.get("Retry-After") == missing.headers.get("Retry-After")
+
+    compare(422, "email_code_invalid", email_code="999999")
+    compare(422, "email_code_invalid")
+    clock.advance(60)
+    assert send(mail_client, ADDRESS).status_code == 202
+    assert send(mail_client, OTHER).status_code == 202
+    for _ in range(5):
+        compare(422, "email_code_invalid", email_code="999999")
+    compare(429, "email_code_locked", email_code="999999")
+    compare(429, "email_code_locked")
+
+
+def test_verified_registration_reports_address_taken_after_email_change(mail_client, clock):
+    account_id = register(mail_client, verify=True)
+    assert send(mail_client, OTHER).status_code == 202
+    registration_code = mail_client.app.state.delivery.emails[-1].code
+    clock.advance(60)
+    change_id, change_code = change_address(mail_client, account_id, OTHER)
+    assert confirm_address(mail_client, change_id, change_code).status_code == 204
+    response = mail_client.post("/v1/register", json=registration(OTHER, email_code=registration_code))
+    assert_error(response, 409, "email_taken")
 
 
 def test_reset_increments_version_invalidates_old_grants_and_codes(mail_client, database, clock):
