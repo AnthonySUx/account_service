@@ -1,0 +1,146 @@
+name: account-service-prod
+
+x-runtime: &runtime
+  restart: unless-stopped
+  stop_grace_period: 30s
+  logging:
+    driver: json-file
+    options:
+      max-size: 5m
+      max-file: "3"
+
+services:
+  mysql:
+    <<: *runtime
+    image: mysql:8.4
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=128M
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: account_service
+      MYSQL_USER: account_service
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run scripts/init_env.sh or set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/init_env.sh or set MYSQL_ROOT_PASSWORD}
+    networks: [database]
+    volumes:
+      - mysql_data:/var/lib/mysql
+    mem_limit: 320m
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=tcp --host=127.0.0.1
+          --user="$$MYSQL_USER" "$$MYSQL_DATABASE" --execute='SELECT 1'
+      interval: 5s
+      timeout: 3s
+      start_period: 45s
+      retries: 12
+
+  api:
+    <<: *runtime
+    image: account-service-prod:current
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql+pymysql://account_service:${MYSQL_PASSWORD}@mysql:3306/account_service
+      SERVICE_ID: ${SERVICE_ID:?Run scripts/init_env.sh or set SERVICE_ID}
+      AUTH_SECRET: ${AUTH_SECRET:?Run scripts/init_env.sh or set AUTH_SECRET}
+      AUTH_CLIENT_ITERATIONS: ${AUTH_CLIENT_ITERATIONS:-600000}
+      STOCK_MANAGER_SERVICE_KEYS: ${STOCK_MANAGER_SERVICE_KEYS:-}
+      PET_MANAGER_SERVICE_KEYS: ${PET_MANAGER_SERVICE_KEYS:-}
+      STOCK_MANAGER_NOTIFY_URL: ${STOCK_MANAGER_NOTIFY_URL:-}
+      STOCK_MANAGER_NOTIFY_KEY: ${STOCK_MANAGER_NOTIFY_KEY:-}
+      PET_MANAGER_NOTIFY_URL: ${PET_MANAGER_NOTIFY_URL:-}
+      PET_MANAGER_NOTIFY_KEY: ${PET_MANAGER_NOTIFY_KEY:-}
+      EMAIL_DELIVERY: ${EMAIL_DELIVERY:-disabled}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      TRUSTED_PROXY_IP_HEADER: ${TRUSTED_PROXY_IP_HEADER:-}
+      API_DOCS_ENABLED: "false"
+    networks: [database, edge]
+    mem_limit: 192m
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen\nurlopen('http://localhost:8002/health', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  caddy:
+    <<: *runtime
+    profiles: [caddy]
+    image: caddy:2.11.9-alpine
+    environment:
+      PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME:-}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ -z "$${PUBLIC_HOSTNAME}" ]
+        then
+          echo "PUBLIC_HOSTNAME is required for the caddy profile." >&2
+          exit 1
+        fi
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    networks: [edge]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  tunnel:
+    <<: *runtime
+    profiles: [tunnel]
+    image: account-service-prod-tunnel:2026.12.0
+    build:
+      context: .
+      dockerfile: Dockerfile.tunnel
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    entrypoint:
+      - /busybox
+      - sh
+      - -ec
+      - |
+        if [ -z "$$TUNNEL_TOKEN" ]
+        then
+          echo "TUNNEL_TOKEN is required for the tunnel profile." >&2
+          exit 1
+        fi
+        exec /usr/local/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:2000 run
+    networks: [edge]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 4
+
+networks:
+  database:
+    internal: true
+  edge: {}
+
+volumes:
+  mysql_data: {}
+  caddy_data: {}
+  caddy_config: {}

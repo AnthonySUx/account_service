@@ -44,6 +44,25 @@ jobs:
             --retry-max-time 30 --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8002/health)
           test "$status" = 200
 
+  production-config:
+    name: Production config (${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        profile: [caddy, tunnel]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the production profile
+        env:
+          COMPOSE_PROFILES: ${{ matrix.profile }}
+          MYSQL_PASSWORD: config-test-app-placeholder
+          MYSQL_ROOT_PASSWORD: config-test-root-placeholder
+          AUTH_SECRET: config-test-auth-placeholder
+          SERVICE_ID: config-test-id-placeholder
+        run: docker compose -f docker-compose.prod.yml config --quiet
+      - name: Check deployment shell scripts
+        run: shellcheck scripts/*.sh
+
   mysql:
     name: MySQL 8.4
     runs-on: ubuntu-latest
