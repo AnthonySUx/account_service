@@ -1,0 +1,16 @@
+{$PUBLIC_HOSTNAME} {
+	request_body {
+		max_size 128KB
+	}
+
+	@allowed path /health /v1/* /internal/v1/*
+	handle @allowed {
+		reverse_proxy api:8002 {
+			header_up X-Real-IP {http.request.remote.host}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

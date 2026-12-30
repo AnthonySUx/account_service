@@ -1,6 +1,6 @@
 # Local development
 
-English · [简体中文](development.zh-CN.md)
+English · [简体中文](development.zh-CN.md) · [Production deployment](deploy.md)
 
 ## Start from an empty database
 

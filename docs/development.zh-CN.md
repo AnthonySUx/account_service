@@ -1,6 +1,6 @@
 # 本地开发
 
-[English](development.md) · 简体中文
+[English](development.md) · 简体中文 · [生产部署](deploy.zh-CN.md)
 
 ## 从空数据库启动
 
