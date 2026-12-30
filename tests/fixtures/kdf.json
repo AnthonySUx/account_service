@@ -1,0 +1,16 @@
+[
+  {
+    "password": "correct horse battery staple",
+    "salt": "AAECAwQFBgcICQoLDA0ODw",
+    "iterations": 600000,
+    "auth_key": "cqc2MrfVOidygk1am-MQNg8GpOt6Bh0whqTBHWFWclc",
+    "enc_key": "Tr7yhcIeQ2fQCt9SKdDL4WKqKxBgA2lmFeh-m2SphIQ"
+  },
+  {
+    "password": "密碼 café 🐾",
+    "salt": "_-7dzLuqmYh3ZlVEMyIRAA",
+    "iterations": 600001,
+    "auth_key": "RUZJeHCckbis9ye69eM4bM9Rxvdl0VsZug9VB9M3ZTw",
+    "enc_key": "_-4OmNqTTahawkBKy-WWHxjyRo5IAhQne6lVWy7vVNE"
+  }
+]
